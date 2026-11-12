@@ -148,9 +148,20 @@ void save_date_to_sd() {
 		robot::controller.set_text(2, 0, "File create failed");
 		return;
 	}
+
+
+
+
 	std::fprintf(log_file, "timestamp,arm_position_deg,arm_velocity_rpm,arm_torque_nm,arm_power_w,arm_current_a,arm_right_position_deg,arm_right_velocity_rpm,arm_right_torque_nm,arm_right_power_w,arm_right_current_a\n");
 	std::fclose(log_file);
 
+
+
+
+
+
+
+	
 	FILE* recent_file = std::fopen("recent_file.txt", "w");
 	if (recent_file != nullptr) {
 		std::fprintf(recent_file, "%02d-%02d-%02d-%02d-%02d", date_values[0], date_values[1],
@@ -158,7 +169,7 @@ void save_date_to_sd() {
 		std::fclose(recent_file);
 	}
 	log_file_created = true;
-	robot::controller.set_text(2, 0, "I am Thankful for...");
+	robot::controller.set_text(2, 0, "Thank Vaazhli");
 	//after updating the controller 50ms delay is required to ensure the text is displayed correctly
 	pros::delay(50);
 

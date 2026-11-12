@@ -246,7 +246,7 @@ void disabled() {
 }
 /* disabled() is implemented above. */
 
-/**
+/*
  * Runs after initialize(), and before autonomous when connected to the Field
  * Management System or the VEX Competition Switch. This is intended for
  * competition-specific initialization routines, such as an autonomous selector
@@ -272,29 +272,18 @@ void competition_initialize() {
  * from where it left off.
  */
  ASSET(red_goal_3_txt);
+ // -------------------------------------------------------------------------------------------------- //
+
+// THIS IS THE LEGENDARY AUTONOMOUS CODE, MASTERPIECE OF THE HEAVENS
+
+ // -------------------------------------------------------------------------------------------------- //
 void autonomous() {
 
-	// start the autonomous code here
-	// pros::right_motors.move(127);
-	// pros::left_motors.move(127);
-	//pros::c::motor_move_velocity, const int32_t velocity_unit);
 	if (robot::stop_requested.load()) return;
 	robot::gps.get_position();
 	//delay for 100 milliseconds
 	pros::delay(100);
 
-	//motion::chassis.setPose(0, 0, 0);
-	// turn to face heading 90 with a very long timeout
-	//motion::chassis.turnToHeading(90, 10000);
-	//motion::chassis.moveToPose(0, 10, 0, 1000);
-	//motion::chassis.moveToPoint(0, 10, 10000);
-
-	// Set the initial pose from the GPS sensor once, not continuously.
-	//motion::chassis.setPose(robot::gps.get_position().x, robot::gps.get_position().y, robot::gps.get_heading());
-	// Turn to face heading 90 once.
-	//motion::chassis.turnToHeading(90, 5000);
-	//std::move(motion::chassis).moveToPoint(0, 10, 5000);
-	//motion::chassis.moveToPose(red_goal_3[0]*robot::mm_to_inch, red_goal_3[1]*robot::mm_to_inch, 0, 1000);
 	TRACE("Autonomous started\n");
 
 	// while(true){
@@ -308,24 +297,28 @@ void autonomous() {
 	const double m_to_inch = 1.0 / inch_to_m;
 
 	TRACE("difference in x: %f, difference in y: %f, difference in heading: %f\n", motion::chassis.getPose().x - robot::gps.get_position().x, motion::chassis.getPose().y - robot::gps.get_position().y, motion::chassis.getPose().theta - robot::gps.get_heading());
-	// //print the motor encoder values to the console
-	// TRACE("Left motors encoder: %f, Right motors encoder: %f\n", robot::left_motors.get_position(), robot::right_motors.get_position());
-	
-	// pros::delay(200);
-	// }
-	pros::delay(2000);
-	//!!!!!!!!!!!!!!!!!!!!!!!!! no execution after this line, so the robot will not move after this point. This is a temporary measure to prevent the robot from moving during testing. The line can be removed when the autonomous code is ready to be tested.
-	//if (robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_X) and robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_UP)) {
-	exit(0); // Exit the autonomous function to prevent further execution
+	if (robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_UP) and robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN)) {
+		TRACE("Both UP and DOWN buttons are pressed. Exiting autonomous.\n");
+		return;
+		exit(0); // Exit the autonomous function to prevent further execution
 
-	robot::arm.move_relative(10, 100);
-	motion::chassis.moveToPoint(0, 10, 5000);
+	} 
+	//exit(0); // Exit the autonomous function to prevent further execution
+
+	robot::arm.move_relative(30, 100);
+	motion::chassis.moveToPoint(0, -68, 2000, {false});
+	motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[1]*robot::mm_to_inch, 5000, {false});
+	motion::chassis.turnToHeading(120, 200);
 	pros::delay(2000);
+	robot::arm.move_relative(60, 100);
 	robot::claw.move_absolute( 85, 30);
+
 	//motion::chassis.follow(bottom_txt, 10.0, 1000);
+	//motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[1]*robot::mm_to_inch, 5000);
 	//pros::
 
-
+    exit(0); // Exit the autonomous function to prevent 
+	// further execution
 	} // end of autonomous()
 
 

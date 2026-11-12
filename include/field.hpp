@@ -1,7 +1,7 @@
 //https://api.vex.com/vr/home/playgrounds/v5rc_override.html
 
 //goals
-
+namespace field {
 const double neutral_goal_0[] = {0, 0};
 
 const double neutral_goal_4_top[] = {-600, 1200};
@@ -54,3 +54,5 @@ const double pin_20_position[] = {600, -1745};
 // loaders
 const double loader_1_q2[] = {-1740, 1490};
 const double loader_2_q3[] = {-1740, -1490};
+
+}
