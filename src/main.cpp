@@ -1,6 +1,7 @@
 #include "main.h"
 #include "lemlib/asset.hpp"
-#include "logger.hpp"
+#include "blackbox.hpp"
+#include "lemlib/chassis/chassis.hpp"
 #include "pros/misc.h"
 #include "pros/motors.h"
 #include "pros/rtos.hpp"
@@ -283,13 +284,17 @@ void autonomous() {
 	robot::gps.get_position();
 	//delay for 100 milliseconds
 	pros::delay(100);
+	robot::arm.move_relative(1000, 100);
+	robot::arm.move_relative(000, 100);
+
+
 
 	TRACE("Autonomous started\n");
 
 	// while(true){
-	TRACE("motion::chassis.getPose().x * robot::mm_to_inch: %f, motion::chassis.getPose().y * robot::mm_to_inch: %f, motion::chassis.getPose().theta: %f\n", motion::chassis.getPose().x * robot::mm_to_inch, motion::chassis.getPose().y * robot::mm_to_inch, motion::chassis.getPose().theta);
+	//TRACE("motion::chassis.getPose().x * robot::mm_to_inch: %f, motion::chassis.getPose().y * robot::mm_to_inch: %f, motion::chassis.getPose().theta: %f\n", motion::chassis.getPose().x * robot::mm_to_inch, motion::chassis.getPose().y * robot::mm_to_inch, motion::chassis.getPose().theta);
 	
-	TRACE("robot::gps.get_position().x * robot::mm_to_inch: %f, robot::gps.get_position().y * robot::mm_to_inch: %f, robot::gps.get_heading(): %f\n", robot::gps.get_position().x * robot::mm_to_inch, robot::gps.get_position().y * robot::mm_to_inch, robot::gps.get_heading());
+	//TRACE("robot::gps.get_position().x * robot::mm_to_inch: %f, robot::gps.get_position().y * robot::mm_to_inch: %f, robot::gps.get_heading(): %f\n", robot::gps.get_position().x * robot::mm_to_inch, robot::gps.get_position().y * robot::mm_to_inch, robot::gps.get_heading());
 	const double inch_to_m = 0.0254;
 
 	const double inch_to_mm = 25.4;
@@ -305,19 +310,131 @@ void autonomous() {
 	} 
 	//exit(0); // Exit the autonomous function to prevent further execution
 
-	robot::arm.move_relative(30, 100);
-	motion::chassis.moveToPoint(0, -68, 2000, {false});
-	motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[1]*robot::mm_to_inch, 5000, {false});
-	motion::chassis.turnToHeading(120, 200);
-	pros::delay(2000);
-	robot::arm.move_relative(60, 100);
-	robot::claw.move_absolute( 85, 30);
+	//robot::arm.move_relative(30, 100);
+	
+	// Define which quadrant you're in based on the GPS theetha
+	bool red_left = false;
+	bool red_right = false;
+	bool blue_left = false;
+	bool blue_right = false;
+	/*
+	bool incorrect_placement = false;
+	if (robot::gps.get_position().x <= 0 && robot::gps.get_position().y <= 0 ) {
+		const  bool  red_q_1 = true ;}
+		// (negative x, negative y) red quadrant 1
+	else if (robot::gps.get_position().x < 0 && robot::gps.get_position().y >= 0 ) {
+		const  bool  red_q_2 = true ;}
+		// (negative x, positive y) red quadrant 2
+	else if (robot::gps.get_position().x > 0 && robot::gps.get_position().y < 0 ) {
+		const  bool  blue_q_1 = true ;}
+		// (positive x, negative y) blue quadrant 1
+	else if (robot::gps.get_position().x >= 0 && robot::gps.get_position().y >= 0 ) {
+		const  bool  blue_q_2 = true ;}
+		// (positive x, positive y) blue quadrant 2
+	else {
+		const  bool  incorrect_placement = true ;
+		robot::controller.set_text(2,0,"GPS not active");
+		exit(0);} 
+
+	// Toggle twice 
+
+	if (red_q_1 == true){
+		motion::chassis.moveToPoint(0, -64, 2000, {false}, false);
+		motion::chassis.moveToPoint(0, -70, 2000, {false}, false);
+		motion::chassis.moveToPoint(0, -64, 2000, {false}, false);
+		motion::chassis.moveToPoint(0, -70, 2000, {false}, false);
+		motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[1]*robot::mm_to_inch, 5000, {false}, false);
+
+		motion::chassis.turnToHeading(120, 200);
+		pros::delay(2000);
+		robot::arm.move_relative(60, 100);
+		robot::claw.move_absolute( 85, 30);
+	}
+	else if (red_q_2 == true){
+		motion::chassis.moveToPoint(-64, 0, 2000, {false}, false);
+		motion::chassis.moveToPoint(-70, 0, 2000, {false}, false);
+		motion::chassis.moveToPoint(-64, 0, 2000, {false}, false);
+		motion::chassis.moveToPoint(-70, 0, 2000, {false}, false);
+	}
+	else if (blue_q_1 == true){
+		motion::chassis.moveToPoint(64, 0, 2000, {false}, false);
+		motion::chassis.moveToPoint(70, 0, 2000, {false}, false);
+		motion::chassis.moveToPoint(64, 0, 2000, {false}, false);
+		motion::chassis.moveToPoint(70, 0, 2000, {false}, false);
+	}
+	else if (blue_q_2 == true){
+		motion::chassis.moveToPoint(0, 64, 2000, {false}, false);
+		motion::chassis.moveToPoint(0, 70, 2000, {false}, false);
+		motion::chassis.moveToPoint(0, 64, 2000, {false}, false);
+		motion::chassis.moveToPoint(0, 70, 2000, {false}, false);
+	}
+	
+	*/
+
+
+	double gps_theeta = robot::gps.get_heading();
+
+	// if (0 < gps_theeta && gps_theeta < 360) {
+	// 	printf("DUDE! MY GPS WORKS! %f\n", gps_theeta);
+	// }
+	 if  (235 < gps_theeta || gps_theeta < 315) {
+		// (negative x, negative y) red quadrant 1
+		red_right = true;
+		TRACE("Robot is in red right quadrant %f\n", gps_theeta);
+	}
+
+	
+	else if (135 < gps_theeta  || gps_theeta < 225) {  //135 < 0
+		// (negative x, positive y) red quadrant 2
+		red_left = true;
+		TRACE("Robot is in red left quadrant %f\n", gps_theeta);
+	}
+	
+	else if (315< gps_theeta || gps_theeta < 45) {
+		// (positive x, negative y) blue quadrant 1
+		blue_left = true;
+		TRACE("Robot is in blue left quadrant %f\n", gps_theeta);
+	}
+	else if (45< gps_theeta || gps_theeta < 135) {
+		// (positive x, positive y) blue quadrant 2
+		blue_right = true;
+		TRACE("Robot is in blue right quadrant %f\n", gps_theeta);
+	}
+	else {
+		const bool incorrect_placement = true;
+		TRACE ("GPS not active, exiting autonomous %f\n",  gps_theeta);
+		//exit(0);
+	}		
+
+	if(red_left == true) {
+		TRACE("Robot is in red left quadrant %f\n", gps_theeta);
+		motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[1]*robot::mm_to_inch, 5000, {false}, false);
+	}
+	if(red_right == true) {
+		TRACE("Robot is in red right quadrant %f\n", gps_theeta);
+		motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[1]*robot::mm_to_inch, 5000, {false}, false);
+	}
+	else if(blue_left == true) {
+		TRACE("Robot is in blue left quadrant %f\n", gps_theeta);
+		motion::chassis.moveToPoint(field::blue_goal_2[0]*robot::mm_to_inch, field::blue_goal_2[1]*robot::mm_to_inch, 5000, {false}, false);
+	}
+	else if(blue_right == true) {
+		TRACE("Robot is in blue right quadrant %f\n", gps_theeta);
+		motion::chassis.moveToPoint(field::blue_goal_2[0]*robot::mm_to_inch, field::blue_goal_2[1]*robot::mm_to_inch, 5000, {false}, false);
+	}
+
+	 motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[0]*robot::mm_to_inch, 5000, {false}, false);
+	 //robot::arm.move_absolute(200, 100);
+	 //motion::chassis.turnToHeading(120, 200);
+	 pros::delay(2000);
+	 robot::arm.move_relative(60, 100);
+	 robot::claw.move_absolute( 85, 30);
 
 	//motion::chassis.follow(bottom_txt, 10.0, 1000);
 	//motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[1]*robot::mm_to_inch, 5000);
 	//pros::
 
-    exit(0); // Exit the autonomous function to prevent 
+    //exit(0); // Exit the autonomous function to prevent 
 	// further execution
 	} // end of autonomous()
 
@@ -330,7 +447,7 @@ void autonomous() {
 
 
 
-
+//Auton TEST
 
 	//create and start the log_to_controller task
 	//pros::Task log_to_controller_task_handle(logger::log_to_controller);

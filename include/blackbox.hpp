@@ -19,6 +19,7 @@ namespace logger{
     void load_recent_date();
     void save_date_to_sd();
     void edit_date_screen();
+   // void sync_kalman_filter_to_lemlib();
     
     void calibrate_sensors();
 
@@ -36,5 +37,6 @@ namespace logger{
         void save_inertial_sensors_to_sd(pros::gps_accel_s_t gps_accel, pros::imu_accel_s_t imu_accel);
         //void save_claw_sensors_to_sd(robot::motor claw_gripper, robot::motor claw);
         void save_arm_to_sd();
+        
     };
 }

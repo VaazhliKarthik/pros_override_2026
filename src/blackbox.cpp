@@ -1,4 +1,4 @@
-#include "logger.hpp"
+#include "blackbox.hpp"
 #include "pros/misc.hpp"
 #include "pros/rtos.hpp"
 #include "robot.hpp"
@@ -8,13 +8,12 @@
 
 namespace logger{
 
-namespace {
+
 std::string format_2dp(double value) {
 	char buffer[32];
 	std::snprintf(buffer, sizeof(buffer), "%.2f", value);
 	return buffer;
 }
-} // namespace
 
 int date_values[5] = {26, 8, 16, 5, 30};
 int cursor_column = 0;
@@ -161,7 +160,7 @@ void save_date_to_sd() {
 
 
 
-	
+
 	FILE* recent_file = std::fopen("recent_file.txt", "w");
 	if (recent_file != nullptr) {
 		std::fprintf(recent_file, "%02d-%02d-%02d-%02d-%02d", date_values[0], date_values[1],
@@ -291,16 +290,18 @@ Definition of the Data_logger_to_sd class constructor, destructor, and save_iner
 
 		}
 
-	Data_logger_to_sd::~Data_logger_to_sd() {
-			// Destructor logic here
+Data_logger_to_sd::~Data_logger_to_sd(){			// Destructor logic here
 			// Close the log file if it was opened
-			FILE* log_file = std::fopen(this->file_name.c_str(), "a");
+			//Data_logger_to_sd::~Data_logger_to_sd() = default;
+			FILE* log_file = fopen(this->file_name.c_str(), "a");
 			if (log_file != nullptr) {
 				std::fclose(log_file);
 			}
+
+			
 	}
 		
-	void Data_logger_to_sd::save_inertial_sensors_to_sd(pros::gps_accel_s_t gps_accel, pros::imu_accel_s_t imu_accel){
+	void logger::Data_logger_to_sd::save_inertial_sensors_to_sd(pros::gps_accel_s_t gps_accel, pros::imu_accel_s_t imu_accel){
 			// Logic to save inertial sensor data to the log file
 			FILE* log_file = std::fopen(this->file_name.c_str(), "a");
 			if (log_file != nullptr) {
@@ -336,7 +337,7 @@ Definition of the Data_logger_to_sd class constructor, destructor, and save_iner
 		}
 		#endif
 
-		void Data_logger_to_sd::save_arm_to_sd(){
+		void logger::Data_logger_to_sd::save_arm_to_sd(){
 			// Logic to save inertial sensor data to the log file
 			FILE* log_file = std::fopen(this->file_name.c_str(), "a");
 
@@ -348,9 +349,35 @@ Definition of the Data_logger_to_sd class constructor, destructor, and save_iner
 				}
 
 				// Example of saving data, replace with actual sensor data retrieval
-				std::fprintf(log_file, "%u,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f\n", static_cast<unsigned>(pros::millis()), robot::arm_left.get_position(), robot::arm_left.get_actual_velocity(), robot::arm_left.get_torque(), robot::arm_left.get_power(), robot::arm_left.get_current_draw() / 1000.0, robot::arm_left.get_temperature(),\
-					 robot::arm_right.get_position(), robot::arm_right.get_actual_velocity(), robot::arm_right.get_torque(), robot::arm_right.get_power(), robot::arm_right.get_current_draw() / 1000.0, robot::arm_right.get_temperature());
-
+std::fprintf(log_file,
+    "%u,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f\n",
+    static_cast<unsigned>(pros::millis()),
+    robot::arm_left.get_position(),
+    robot::arm_left.get_actual_velocity(),
+    robot::arm_left.get_torque(),
+    robot::arm_left.get_power(),
+    robot::arm_left.get_current_draw() / 1000.0,
+    robot::arm_left.get_temperature(),
+    robot::arm_right.get_position(),
+    robot::arm_right.get_actual_velocity(),
+    robot::arm_right.get_torque(),
+    robot::arm_right.get_power(),
+    robot::arm_right.get_current_draw() / 1000.0,
+    robot::arm_right.get_temperature());std::fprintf(log_file,
+    "%u,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f\n",
+    static_cast<unsigned>(pros::millis()),
+    robot::arm_left.get_position(),
+    robot::arm_left.get_actual_velocity(),
+    robot::arm_left.get_torque(),
+    robot::arm_left.get_power(),
+    robot::arm_left.get_current_draw() / 1000.0,
+    robot::arm_left.get_temperature(),
+    robot::arm_right.get_position(),
+    robot::arm_right.get_actual_velocity(),
+    robot::arm_right.get_torque(),
+    robot::arm_right.get_power(),
+    robot::arm_right.get_current_draw() / 1000.0,
+    robot::arm_right.get_temperature());
 				std::fclose(log_file);
 			}
 		}
@@ -404,7 +431,7 @@ Definition of the Data_logger_to_sd class constructor, destructor, and save_iner
 				// robot::controller.set_text(1, 0, "GPS Inertial Y: " + format_2dp(robot::gps.get_accel().y));
 				// robot::controller.set_text(2, 0, "GPS Inertial Z: " + format_2dp(robot::gps.get_accel().z));
 
-				status = robot::controller.set_text(0, 0, "GPS X: " + format_2dp(gps_accel.x)+ " Y: " + format_2dp(gps_accel.y)+ " Z: " + format_2dp(gps_accel.z));
+				status = robot::controller.set_text(0, 0, "GPS X: " + logger::format_2dp(gps_accel.x)+ " Y: " + logger::format_2dp(gps_accel.y)+ " Z: " + logger::format_2dp(gps_accel.z));
 				if (status != 0) {
 					// Handle the error if setting the text fails
 					TRACE("Failed to set GPS inertial sensor text on controller\n");
@@ -415,7 +442,7 @@ Definition of the Data_logger_to_sd class constructor, destructor, and save_iner
 				
 				pros::delay(200);
 			
-				status = robot::controller.set_text(1, 0, "IMU X: " + format_2dp(imu_accel.x)+ " Y: " + format_2dp(imu_accel.y)+ " Z: " + format_2dp(imu_accel.z));
+				status = robot::controller.set_text(1, 0, "IMU X: " + logger::format_2dp(imu_accel.x)+ " Y: " + logger::format_2dp(imu_accel.y)+ " Z: " + logger::format_2dp(imu_accel.z));
 				if (status != 0) {
 					// Handle the error if setting the text fails
 					TRACE("Failed to set IMU inertial sensor text on controller\n");

@@ -4,6 +4,7 @@
 */
 
 #include "robot.hpp"
+#include "blackbox.hpp"
 #include "lemlib/chassis/trackingWheel.hpp"
 #include "pros/gps.hpp"
 #include "pros/motor_group.hpp"
@@ -89,7 +90,7 @@ void calibrate_sensors() {
     //callibrate the chassis with the sensors
     motion::chassis.calibrate();
 
-    motion::sync_gps_to_lemlib();
+    motion::sync_kalman_filter_to_lemlib();
 
 }
 } // namespace robot
