@@ -1,6 +1,7 @@
 #include "motion.hpp"
 #include "lemlib/chassis/trackingWheel.hpp"
 #include "robot.hpp"
+#include "ekf.hpp"
 
 namespace motion {
 
@@ -173,6 +174,18 @@ void sync_kalman_filter_to_lemlib() {
         lemlib::Pose(filtered_x, filtered_y, filtered_heading),
         false // Heading is in degrees.
     );
+}
+
+lemlib::Pose update_ekf_localization() {
+	static localization::Ekf ekf;
+	constexpr double meters_to_inches = 39.37007874;
+
+	const pros::gps_position_s_t gps_position = robot::gps.get_position();
+	return ekf.update(
+		chassis.getPose(),
+		gps_position.x * meters_to_inches,
+		gps_position.y * meters_to_inches,
+		robot::drivetrain_imu.get_heading());
 }
 
 // ...existing code...

@@ -14,5 +14,6 @@ namespace motion {
     extern lemlib::ExpoDriveCurve steer_curve;  
 
     void sync_kalman_filter_to_lemlib();
+    lemlib::Pose update_ekf_localization();
 
 } // namespace motion

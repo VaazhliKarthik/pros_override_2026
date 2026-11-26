@@ -125,8 +125,11 @@ void opcontrol() {
 	if (robot::stop_requested.load()) return;
 	
 	//create and start the lift_weight task
-	pros::Task lift_weight_task_handle(Wall_e::lift_weight);
-	lift_weight_task_handle.resume();
+	//pros::Task lift_weight_task_handle(Wall_e::lift_weight);
+	//lift_weight_task_handle.resume();
+
+
+
 //    // loop forever
     while (!robot::stop_requested.load()) {
 		if (robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_X)) {
@@ -138,6 +141,39 @@ void opcontrol() {
 		int throttle = robot::controller.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_Y);
 		int turn = robot::controller.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_X);
 
+		// arm up/down control
+		if (robot::controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y) > 0) {
+			robot::arm.move_velocity(100);
+		} else if (robot::controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y) < 0) {
+			robot::arm.move_velocity(-100);
+		} else {
+			robot::arm.move_velocity(1);
+			robot::arm.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
+			robot::arm.brake();
+		}
+
+		if (robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
+			robot::claw.move_velocity(100);
+		
+arm_moveManual(robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_R2) * 127 -
+                      robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_R1) * 127);
+        if (!robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_R2) &&
+            !robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) {
+            robot::Arm.hold();
+                }
+
+        pros::delay(10);
+    }
+}
+		} else if (robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
+			robot::claw.move_velocity(-100);
+		
+		} 
+		else {
+			robot::claw.move_velocity(0);
+			robot::claw.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
+			robot::claw.brake();
+		}
 
         // move the robot
         //motion::chassis.curvature(turn, throttle);
@@ -146,18 +182,8 @@ void opcontrol() {
 		//move the robot using arcade drive
 		motion::chassis.arcade(throttle, turn);
 
-        // delay to save resources
-        pros::delay(25);
     }
 
-	// This loop can end only after X requested the halt.
-	lift_weight_task_handle.remove();
-	robot::left_motors.move(0);
-	robot::right_motors.move(0);
-	robot::arm.move(0);
-	robot::wrist.move(0);
-	robot::claw.move(0);
-		
 }
 
 
@@ -196,7 +222,12 @@ void initialize() {
 			
 			//pros::lcd::print(0, "X: %0.2f Y: %0.2f Theta: %0.2f", motion::chassis.getPose().x, motion::chassis.getPose().y, motion::chassis.getPose().theta);
 
-			pros::lcd::print(1,"GPS X: %0.2f Y:%0.2f Theta:%0.2f" , robot::gps.get_position().x, robot::gps.get_position().y, robot::gps.get_heading());
+			const lemlib::Pose estimated_pose = motion::update_ekf_localization();
+			pros::lcd::print(0, "EKF X: %.2f Y: %.2f H: %.2f",
+			                 estimated_pose.x, estimated_pose.y, estimated_pose.theta);
+			pros::lcd::print(1, "GPS X: %.2f Y: %.2f H: %.2f",
+			                 robot::gps.get_position().x, robot::gps.get_position().y,
+			                 robot::gps.get_heading());
 
 
             // delay to save resources
@@ -280,12 +311,17 @@ void competition_initialize() {
  // -------------------------------------------------------------------------------------------------- //
 void autonomous() {
 
-	if (robot::stop_requested.load()) return;
-	robot::gps.get_position();
-	//delay for 100 milliseconds
-	pros::delay(100);
 	robot::arm.move_relative(1000, 100);
 	robot::arm.move_relative(000, 100);
+	// robot::arm.setTarget(90.0); // hold at 90° through autonomous
+
+	double start_x = motion::chassis.getPose().x;
+	double start_y = motion::chassis.getPose().y;
+
+	
+// toggle twice
+	//robot::left_motors.move_relative(const double position, const std::int32_t velocity);
+	//robot::left_motors.move_relative(100, 100);
 
 
 
@@ -304,98 +340,40 @@ void autonomous() {
 	TRACE("difference in x: %f, difference in y: %f, difference in heading: %f\n", motion::chassis.getPose().x - robot::gps.get_position().x, motion::chassis.getPose().y - robot::gps.get_position().y, motion::chassis.getPose().theta - robot::gps.get_heading());
 	if (robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_UP) and robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN)) {
 		TRACE("Both UP and DOWN buttons are pressed. Exiting autonomous.\n");
-		return;
+		//return;
 		exit(0); // Exit the autonomous function to prevent further execution
 
 	} 
-	//exit(0); // Exit the autonomous function to prevent further execution
 
-	//robot::arm.move_relative(30, 100);
 	
 	// Define which quadrant you're in based on the GPS theetha
 	bool red_left = false;
 	bool red_right = false;
 	bool blue_left = false;
 	bool blue_right = false;
-	/*
-	bool incorrect_placement = false;
-	if (robot::gps.get_position().x <= 0 && robot::gps.get_position().y <= 0 ) {
-		const  bool  red_q_1 = true ;}
-		// (negative x, negative y) red quadrant 1
-	else if (robot::gps.get_position().x < 0 && robot::gps.get_position().y >= 0 ) {
-		const  bool  red_q_2 = true ;}
-		// (negative x, positive y) red quadrant 2
-	else if (robot::gps.get_position().x > 0 && robot::gps.get_position().y < 0 ) {
-		const  bool  blue_q_1 = true ;}
-		// (positive x, negative y) blue quadrant 1
-	else if (robot::gps.get_position().x >= 0 && robot::gps.get_position().y >= 0 ) {
-		const  bool  blue_q_2 = true ;}
-		// (positive x, positive y) blue quadrant 2
-	else {
-		const  bool  incorrect_placement = true ;
-		robot::controller.set_text(2,0,"GPS not active");
-		exit(0);} 
-
-	// Toggle twice 
-
-	if (red_q_1 == true){
-		motion::chassis.moveToPoint(0, -64, 2000, {false}, false);
-		motion::chassis.moveToPoint(0, -70, 2000, {false}, false);
-		motion::chassis.moveToPoint(0, -64, 2000, {false}, false);
-		motion::chassis.moveToPoint(0, -70, 2000, {false}, false);
-		motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[1]*robot::mm_to_inch, 5000, {false}, false);
-
-		motion::chassis.turnToHeading(120, 200);
-		pros::delay(2000);
-		robot::arm.move_relative(60, 100);
-		robot::claw.move_absolute( 85, 30);
-	}
-	else if (red_q_2 == true){
-		motion::chassis.moveToPoint(-64, 0, 2000, {false}, false);
-		motion::chassis.moveToPoint(-70, 0, 2000, {false}, false);
-		motion::chassis.moveToPoint(-64, 0, 2000, {false}, false);
-		motion::chassis.moveToPoint(-70, 0, 2000, {false}, false);
-	}
-	else if (blue_q_1 == true){
-		motion::chassis.moveToPoint(64, 0, 2000, {false}, false);
-		motion::chassis.moveToPoint(70, 0, 2000, {false}, false);
-		motion::chassis.moveToPoint(64, 0, 2000, {false}, false);
-		motion::chassis.moveToPoint(70, 0, 2000, {false}, false);
-	}
-	else if (blue_q_2 == true){
-		motion::chassis.moveToPoint(0, 64, 2000, {false}, false);
-		motion::chassis.moveToPoint(0, 70, 2000, {false}, false);
-		motion::chassis.moveToPoint(0, 64, 2000, {false}, false);
-		motion::chassis.moveToPoint(0, 70, 2000, {false}, false);
-	}
-	
-	*/
 
 
 	double gps_theeta = robot::gps.get_heading();
 
-	// if (0 < gps_theeta && gps_theeta < 360) {
-	// 	printf("DUDE! MY GPS WORKS! %f\n", gps_theeta);
-	// }
-	 if  (235 < gps_theeta || gps_theeta < 315) {
+
+	 if  (45 < gps_theeta && gps_theeta < 135) {
 		// (negative x, negative y) red quadrant 1
 		red_right = true;
 		TRACE("Robot is in red right quadrant %f\n", gps_theeta);
 	}
 
 	
-	else if (135 < gps_theeta  || gps_theeta < 225) {  //135 < 0
-		// (negative x, positive y) red quadrant 2
+	else if (315 < gps_theeta && gps_theeta < 360 || 0 < gps_theeta && gps_theeta < 45) {  
 		red_left = true;
 		TRACE("Robot is in red left quadrant %f\n", gps_theeta);
 	}
 	
-	else if (315< gps_theeta || gps_theeta < 45) {
+	else if (135< gps_theeta && gps_theeta < 225) {
 		// (positive x, negative y) blue quadrant 1
 		blue_left = true;
 		TRACE("Robot is in blue left quadrant %f\n", gps_theeta);
 	}
-	else if (45< gps_theeta || gps_theeta < 135) {
+	else if (225< gps_theeta && gps_theeta < 315) {
 		// (positive x, positive y) blue quadrant 2
 		blue_right = true;
 		TRACE("Robot is in blue right quadrant %f\n", gps_theeta);
@@ -403,97 +381,65 @@ void autonomous() {
 	else {
 		const bool incorrect_placement = true;
 		TRACE ("GPS not active, exiting autonomous %f\n",  gps_theeta);
-		//exit(0);
+		
 	}		
+
+	// Quadrant names:
+	double new_red_3 = field::red_goal_3[0]*robot::mm_to_inch -1;
+	double new_red_2 = field::red_goal_2[0]*robot::mm_to_inch -1;
+	double new_blue_2 = field::blue_goal_2[0]*robot::mm_to_inch -1;
+	double new_blue_1 = field::blue_goal_1[0]*robot::mm_to_inch -1;
+	double new_red_3_y = field::red_goal_3[1]*robot::mm_to_inch -1;
+	double new_red_2_y = field::red_goal_2[1]*robot::mm_to_inch -1;
+	double new_blue_2_y = field::blue_goal_2[1]*robot::mm_to_inch -1;
+	double new_blue_1_y = field::blue_goal_1[1]*robot::mm_to_inch -1;
 
 	if(red_left == true) {
 		TRACE("Robot is in red left quadrant %f\n", gps_theeta);
-		motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[1]*robot::mm_to_inch, 5000, {false}, false);
+
+		lemlib::lemlib::Chassis::follow(toggle.txt).draw(0, 0, 100, 100);
+
+
+		motion::chassis.moveToPoint(start_x, start_y + 5, 350, {false}, false);
+		motion::chassis.moveToPoint(start_x, start_y - 5, 500, {false}, false);
+		motion::chassis.moveToPoint(start_x, start_y + 5, 350, {false}, false);
+		motion::chassis.moveToPoint(start_x, start_y - 5, 350, {false}, false);
+		robot::arm.move_relative(1000, 100);
+        motion::chassis.setPose(600, 1200, 270);
+        auton::q1();
+        
+}
 	}
 	if(red_right == true) {
 		TRACE("Robot is in red right quadrant %f\n", gps_theeta);
-		motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[1]*robot::mm_to_inch, 5000, {false}, false);
+		motion::chassis.moveToPoint(start_x + 5, start_y, 350, {false}, false);
+		motion::chassis.moveToPoint(start_x - 5, start_y, 350, {false}, false);
+		motion::chassis.moveToPoint(start_x + 5, start_y, 350, {false}, false);
+		motion::chassis.moveToPoint(start_x - 5,  start_y , 350, {false}, false);
+        motion::chassis.setPose(-600, 1200, 90);
+        auton::q2();
 	}
 	else if(blue_left == true) {
 		TRACE("Robot is in blue left quadrant %f\n", gps_theeta);
-		motion::chassis.moveToPoint(field::blue_goal_2[0]*robot::mm_to_inch, field::blue_goal_2[1]*robot::mm_to_inch, 5000, {false}, false);
+		motion::chassis.moveToPoint(start_x, start_y + 5, 500, {false}, false);
+		motion::chassis.moveToPoint(start_x, start_y - 5, 500, {false}, false);
+		motion::chassis.moveToPoint(start_x, start_y + 5, 500, {false}, false);
+		motion::chassis.moveToPoint(start_x, start_y - 5, 500, {false}, false);
+	    motion::chassis.setPose(-1740, -1490, 45);   // your loader_2_q3 corner
+        auton::q3();
+
 	}
 	else if(blue_right == true) {
 		TRACE("Robot is in blue right quadrant %f\n", gps_theeta);
-		motion::chassis.moveToPoint(field::blue_goal_2[0]*robot::mm_to_inch, field::blue_goal_2[1]*robot::mm_to_inch, 5000, {false}, false);
+		motion::chassis.moveToPoint(start_x + 5, start_y, 500, {false}, false);
+		motion::chassis.moveToPoint(start_x - 5, start_y, 500, {false}, false);
+		motion::chassis.moveToPoint(start_x + 5, start_y, 500, {false}, false);
+		motion::chassis.moveToPoint(start_x - 5,  start_y , 500, {false}, false);
+		motion::chassis.moveToPoint(new_blue_1, new_blue_1_y, 3000, {false}, false);
+        motion::chassis.setPose(600, -1200, 315);
+        auton::q4();
 	}
+}
 
-	 motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[0]*robot::mm_to_inch, 5000, {false}, false);
-	 //robot::arm.move_absolute(200, 100);
-	 //motion::chassis.turnToHeading(120, 200);
-	 pros::delay(2000);
-	 robot::arm.move_relative(60, 100);
-	 robot::claw.move_absolute( 85, 30);
-
-	//motion::chassis.follow(bottom_txt, 10.0, 1000);
-	//motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[1]*robot::mm_to_inch, 5000);
-	//pros::
-
-    //exit(0); // Exit the autonomous function to prevent 
-	// further execution
-	} // end of autonomous()
-
-
-
-
-
-
-
-
-
-
-//Auton TEST
-
-	//create and start the log_to_controller task
-	//pros::Task log_to_controller_task_handle(logger::log_to_controller);
-	//log_to_controller_task_handle.resume();
-#if 0
-	//create and start the lift_weight task
-	pros::Task lift_weight_task_handle(Wall_e::lift_weight);
-	//lift_weight_task_handle.resume();
-
-    // // set position to x:0, y:0, heading:0
-    motion::chassis.setPose(robot::gps.get_position().x, robot::gps.get_position().y, robot::gps.get_heading());
-    // // turn to face heading 90 with a very long timeout
-    // motion::chassis.turnToHeading(90, 1000);
-	// motion::chassis.moveToPoint(0, 48, 1000);
-
-	motion::chassis.follow(bottom_txt, 10.0, 1000);
-#endif
-
-
-// I turned the next line off
-	//motion::sync_gps_to_lemlib();
-
-	//    // set position to x:0, y:0, heading:0
-    //motion::chassis.setPose(0, 0, 0);
-    // turn to face heading 90 with a very long timeout
-
-// I turned the next line off
-
-
-    //motion::chassis.turnToHeading(90, 10000);
-	//motion::chassis.moveToPoint(0, 10, 10000);
-
-/* autonomous() is implemented above. */
-
-/**
- * Runs the operator control code. This function will be started in its own task
- * with the default priority and stack size whenever the robot is enabled via
- * the Field Management System or the VEX Competition Switch in the operator
- * control mode.
- *
- * If no competition control is connected, this function will run immediately
- * following initialize().
- *
- * If the robot is disabled or communications is lost, the
- * operator control task will be stopped. Re-enabling the robot will restart the
- * task, not resume it from where it left off.
- */
  
  // HIHI is a company which makes a variety of products, including the HIHI 3D printer. The company was founded in 2015 and is based in Shenzhen, China.
