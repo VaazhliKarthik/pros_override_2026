@@ -1,5 +1,5 @@
 #include "main.h"
-#include "lemlib/asset.hpp"
+#include "auto_pid.hpp"
 #include "blackbox.hpp"
 #include "lemlib/chassis/chassis.hpp"
 #include "pros/misc.h"
@@ -7,12 +7,24 @@
 #include "pros/rtos.hpp"
 #include "robot.hpp"
 #include "motion.hpp"
-#include "field.hpp"
 #include "tests/test_chassis_stall.hpp"
 //#include "pros/api.h"
 #include "lemlib/api.hpp"
 #include "lemlib/chassis/trackingWheel.hpp"
 #include <algorithm>
+#include <cmath>
+
+namespace {
+
+const char* field_quadrant(double heading) {
+	if (heading > 45 && heading < 135) return "Red right";
+	if ((heading > 315 && heading < 360) || (heading > 0 && heading < 45)) return "Red left";
+	if (heading > 135 && heading < 225) return "Blue left";
+	if (heading > 225 && heading < 315) return "Blue right";
+	return "Unknown";
+}
+
+} // namespace
 
 namespace Wall_e{
 
@@ -120,13 +132,16 @@ void lift_weight() {
 
 
 void opcontrol() {
-	autonomous(); // run autonomous code in opcontrol for testing purposes
+	auto_pid::disable();
 	// Once X has halted the application, do not restart driver-control tasks.
 	if (robot::stop_requested.load()) return;
 	
 	//create and start the lift_weight task
-	pros::Task lift_weight_task_handle(Wall_e::lift_weight);
-	lift_weight_task_handle.resume();
+	//pros::Task lift_weight_task_handle(Wall_e::lift_weight);
+	//lift_weight_task_handle.resume();
+
+
+
 //    // loop forever
     while (!robot::stop_requested.load()) {
 		if (robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_X)) {
@@ -138,6 +153,26 @@ void opcontrol() {
 		int throttle = robot::controller.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_Y);
 		int turn = robot::controller.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_X);
 
+		// arm up/down control
+		if (robot::controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y) > 0) {
+			robot::arm.move_velocity(100);
+		} else if (robot::controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y) < 0) {
+			robot::arm.move_velocity(-100);
+		} else {
+			robot::arm.move_velocity(1);
+			robot::arm.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
+			robot::arm.brake();
+		}
+
+		if (robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
+			robot::claw.move_velocity(100);
+		} else if (robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
+			robot::claw.move_velocity(-100);
+		} else {
+			robot::claw.move_velocity(0);
+			robot::claw.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
+			robot::claw.brake();
+		}
 
         // move the robot
         //motion::chassis.curvature(turn, throttle);
@@ -146,18 +181,8 @@ void opcontrol() {
 		//move the robot using arcade drive
 		motion::chassis.arcade(throttle, turn);
 
-        // delay to save resources
-        pros::delay(25);
     }
 
-	// This loop can end only after X requested the halt.
-	lift_weight_task_handle.remove();
-	robot::left_motors.move(0);
-	robot::right_motors.move(0);
-	robot::arm.move(0);
-	robot::wrist.move(0);
-	robot::claw.move(0);
-		
 }
 
 
@@ -188,16 +213,11 @@ void initialize() {
     // print position to brain screen
     pros::Task screen_task([&]() {
 		while (!robot::stop_requested.load()) {
-            // print robot location to the brain screen
-            //pros::lcd::print(0, "X: %f", motion::chassis.getPose().x); // x
-            //pros::lcd::print(1, "Y: %f", motion::chassis.getPose().y); // y
-            //pros::lcd::print(2, "Theta: %f", motion::chassis.getPose().theta); // heading
-
-			
-			//pros::lcd::print(0, "X: %0.2f Y: %0.2f Theta: %0.2f", motion::chassis.getPose().x, motion::chassis.getPose().y, motion::chassis.getPose().theta);
-
-			pros::lcd::print(1,"GPS X: %0.2f Y:%0.2f Theta:%0.2f" , robot::gps.get_position().x, robot::gps.get_position().y, robot::gps.get_heading());
-
+			const pros::gps_position_s_t gps_position = robot::gps.get_position();
+			const double gps_heading = robot::gps.get_heading();
+			pros::lcd::print(1, "GPS X: %.2f Y: %.2f H: %.2f",
+			                 gps_position.x, gps_position.y, gps_heading);
+			pros::lcd::print(2, "Field: %s", field_quadrant(gps_heading));
 
             // delay to save resources
             pros::delay(20);
@@ -214,6 +234,9 @@ void initialize() {
 
 	pros::Task inertial_sensors_task_handle(logger::log_inertial_sensors);
 	inertial_sensors_task_handle.resume();
+
+	pros::Task auto_pid_task_handle(auto_pid::monitor_trigger);
+	auto_pid_task_handle.resume();
 	#if 0
 	pros::Task sd_logger_arm_task_handle([&]() {
 		logger::Data_logger_to_sd log_arm_to_sd("arm_log");
@@ -224,8 +247,15 @@ void initialize() {
 	});
 	sd_logger_arm_task_handle.resume();
 	#endif
+	lemlib::Pose pose = motion::chassis.getPose();
+	motion::chassis.setPose(-70,0,0);
+
 
 } // end of initialize()
+
+
+
+//} // end of initialize()
 
 
 /**
@@ -241,10 +271,23 @@ void disabled() {
 	
 	logger::load_recent_date();
 	logger::edit_date_screen();
+/**
+ * Runs while the robot is in the disabled state of Field Management System or
+ * the VEX Competition Switch, following either autonomous or opcontrol. When
+ * the robot is enabled, this task will exit.
+ */
+void disabled() ;{
+	TRACE("Entering disabled\n");
+	if (robot::stop_requested.load()) return;
+	// run Torque test opcontrol when disabled
+	//tester::test_opcontrol();
+	
+	logger::load_recent_date();
+	logger::edit_date_screen();
 	if (!logger::log_file_created) logger::save_date_to_sd();
 
 	//logger::save_date_to_sd();
-}
+} }
 /* disabled() is implemented above. */
 
 /*
@@ -261,239 +304,76 @@ void competition_initialize() {
 }
 /* competition_initialize() is implemented above. */
 
-/**
- * Runs the user autonomous code. This function will be started in its own task
- * with the default priority and stack size whenever the robot is enabled via
- * the Field Management System or the VEX Competition Switch in the autonomous
- * mode. Alternatively, this function may be called in initialize or opcontrol
- * for non-competition testing purposes.
- *
- * If the robot is disabled or communications is lost, the autonomous task
- * will be stopped. Re-enabling the robot will restart the task, not re-start it
- * from where it left off.
- */
- ASSET(red_goal_3_txt);
- // -------------------------------------------------------------------------------------------------- //
-
-// THIS IS THE LEGENDARY AUTONOMOUS CODE, MASTERPIECE OF THE HEAVENS
-
- // -------------------------------------------------------------------------------------------------- //
 void autonomous() {
-
-	if (robot::stop_requested.load()) return;
-	robot::gps.get_position();
-	//delay for 100 milliseconds
-	pros::delay(100);
-	robot::arm.move_relative(1000, 100);
-	robot::arm.move_relative(000, 100);
-
-
-
-	TRACE("Autonomous started\n");
-
-	// while(true){
-	//TRACE("motion::chassis.getPose().x * robot::mm_to_inch: %f, motion::chassis.getPose().y * robot::mm_to_inch: %f, motion::chassis.getPose().theta: %f\n", motion::chassis.getPose().x * robot::mm_to_inch, motion::chassis.getPose().y * robot::mm_to_inch, motion::chassis.getPose().theta);
-	
-	//TRACE("robot::gps.get_position().x * robot::mm_to_inch: %f, robot::gps.get_position().y * robot::mm_to_inch: %f, robot::gps.get_heading(): %f\n", robot::gps.get_position().x * robot::mm_to_inch, robot::gps.get_position().y * robot::mm_to_inch, robot::gps.get_heading());
-	const double inch_to_m = 0.0254;
-
-	const double inch_to_mm = 25.4;
-	const double mm_to_inch = 1.0 / inch_to_mm;
-	const double m_to_inch = 1.0 / inch_to_m;
-
-	TRACE("difference in x: %f, difference in y: %f, difference in heading: %f\n", motion::chassis.getPose().x - robot::gps.get_position().x, motion::chassis.getPose().y - robot::gps.get_position().y, motion::chassis.getPose().theta - robot::gps.get_heading());
-	if (robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_UP) and robot::controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN)) {
-		TRACE("Both UP and DOWN buttons are pressed. Exiting autonomous.\n");
-		return;
-		exit(0); // Exit the autonomous function to prevent further execution
-
-	} 
-	//exit(0); // Exit the autonomous function to prevent further execution
-
-	//robot::arm.move_relative(30, 100);
-	
-	// Define which quadrant you're in based on the GPS theetha
-	bool red_left = false;
+	//auto_pid::disable();
 	bool red_right = false;
+	bool red_left = false;
 	bool blue_left = false;
 	bool blue_right = false;
-	/*
-	bool incorrect_placement = false;
-	if (robot::gps.get_position().x <= 0 && robot::gps.get_position().y <= 0 ) {
-		const  bool  red_q_1 = true ;}
-		// (negative x, negative y) red quadrant 1
-	else if (robot::gps.get_position().x < 0 && robot::gps.get_position().y >= 0 ) {
-		const  bool  red_q_2 = true ;}
-		// (negative x, positive y) red quadrant 2
-	else if (robot::gps.get_position().x > 0 && robot::gps.get_position().y < 0 ) {
-		const  bool  blue_q_1 = true ;}
-		// (positive x, negative y) blue quadrant 1
-	else if (robot::gps.get_position().x >= 0 && robot::gps.get_position().y >= 0 ) {
-		const  bool  blue_q_2 = true ;}
-		// (positive x, positive y) blue quadrant 2
-	else {
-		const  bool  incorrect_placement = true ;
-		robot::controller.set_text(2,0,"GPS not active");
-		exit(0);} 
+	lemlib::Pose pose = motion::chassis.getPose();
 
-	// Toggle twice 
-
-	if (red_q_1 == true){
-		motion::chassis.moveToPoint(0, -64, 2000, {false}, false);
-		motion::chassis.moveToPoint(0, -70, 2000, {false}, false);
-		motion::chassis.moveToPoint(0, -64, 2000, {false}, false);
-		motion::chassis.moveToPoint(0, -70, 2000, {false}, false);
-		motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[1]*robot::mm_to_inch, 5000, {false}, false);
-
-		motion::chassis.turnToHeading(120, 200);
-		pros::delay(2000);
-		robot::arm.move_relative(60, 100);
-		robot::claw.move_absolute( 85, 30);
+	if (!std::isfinite(pose.theta)) {
+		TRACE("Autonomous stopped: invalid chassis heading\n");
+		return;
 	}
-	else if (red_q_2 == true){
-		motion::chassis.moveToPoint(-64, 0, 2000, {false}, false);
-		motion::chassis.moveToPoint(-70, 0, 2000, {false}, false);
-		motion::chassis.moveToPoint(-64, 0, 2000, {false}, false);
-		motion::chassis.moveToPoint(-70, 0, 2000, {false}, false);
-	}
-	else if (blue_q_1 == true){
-		motion::chassis.moveToPoint(64, 0, 2000, {false}, false);
-		motion::chassis.moveToPoint(70, 0, 2000, {false}, false);
-		motion::chassis.moveToPoint(64, 0, 2000, {false}, false);
-		motion::chassis.moveToPoint(70, 0, 2000, {false}, false);
-	}
-	else if (blue_q_2 == true){
-		motion::chassis.moveToPoint(0, 64, 2000, {false}, false);
-		motion::chassis.moveToPoint(0, 70, 2000, {false}, false);
-		motion::chassis.moveToPoint(0, 64, 2000, {false}, false);
-		motion::chassis.moveToPoint(0, 70, 2000, {false}, false);
-	}
-	
-	*/
 
-
-	double gps_theeta = robot::gps.get_heading();
-
-	// if (0 < gps_theeta && gps_theeta < 360) {
-	// 	printf("DUDE! MY GPS WORKS! %f\n", gps_theeta);
-	// }
-	 if  (235 < gps_theeta || gps_theeta < 315) {
-		// (negative x, negative y) red quadrant 1
+	const double heading = std::fmod(pose.theta + 360.0, 360.0);
+	if (heading > 45.0 && heading <= 135.0) {
 		red_right = true;
-		TRACE("Robot is in red right quadrant %f\n", gps_theeta);
-	}
-
-	
-	else if (135 < gps_theeta  || gps_theeta < 225) {  //135 < 0
-		// (negative x, positive y) red quadrant 2
+		TRACE("Autonomous start pose: red right\n");
+	} else if (heading > 315.0 || heading <= 45.0) {
 		red_left = true;
-		TRACE("Robot is in red left quadrant %f\n", gps_theeta);
-	}
-	
-	else if (315< gps_theeta || gps_theeta < 45) {
-		// (positive x, negative y) blue quadrant 1
+		TRACE("Autonomous start pose: red left\n");
+	} else if (heading > 135.0 && heading <= 225.0) {
 		blue_left = true;
-		TRACE("Robot is in blue left quadrant %f\n", gps_theeta);
-	}
-	else if (45< gps_theeta || gps_theeta < 135) {
-		// (positive x, positive y) blue quadrant 2
+		TRACE("Autonomous start pose: blue left\n");
+	} else if (heading > 225.0 && heading <= 315.0) {
 		blue_right = true;
-		TRACE("Robot is in blue right quadrant %f\n", gps_theeta);
-	}
-	else {
-		const bool incorrect_placement = true;
-		TRACE ("GPS not active, exiting autonomous %f\n",  gps_theeta);
-		//exit(0);
-	}		
-
-	if(red_left == true) {
-		TRACE("Robot is in red left quadrant %f\n", gps_theeta);
-		motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[1]*robot::mm_to_inch, 5000, {false}, false);
-	}
-	if(red_right == true) {
-		TRACE("Robot is in red right quadrant %f\n", gps_theeta);
-		motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[1]*robot::mm_to_inch, 5000, {false}, false);
-	}
-	else if(blue_left == true) {
-		TRACE("Robot is in blue left quadrant %f\n", gps_theeta);
-		motion::chassis.moveToPoint(field::blue_goal_2[0]*robot::mm_to_inch, field::blue_goal_2[1]*robot::mm_to_inch, 5000, {false}, false);
-	}
-	else if(blue_right == true) {
-		TRACE("Robot is in blue right quadrant %f\n", gps_theeta);
-		motion::chassis.moveToPoint(field::blue_goal_2[0]*robot::mm_to_inch, field::blue_goal_2[1]*robot::mm_to_inch, 5000, {false}, false);
+		TRACE("Autonomous start pose: blue right\n");
 	}
 
-	 motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[0]*robot::mm_to_inch, 5000, {false}, false);
-	 //robot::arm.move_absolute(200, 100);
-	 //motion::chassis.turnToHeading(120, 200);
-	 pros::delay(2000);
-	 robot::arm.move_relative(60, 100);
-	 robot::claw.move_absolute( 85, 30);
+	TRACE("Autonomous start pose: %s\n", 
+		red_right ? "red right" : 
+		red_left ? "red left" : 
+		blue_left ? "blue left" : "blue right");
+const pros::gps_position_s_t gpsPose = robot::gps.get_position();
+const double heading_1 = robot::gps.get_heading();
+if (1==1) {
+	printf("GPS x=%.2f m, y=%.2f m, heading=%.1f deg\n",
+		   gpsPose.x, gpsPose.y, heading_1);
+	TRACE("GPS x=%.2f m, y=%.2f m, heading=%.1f deg\n",
+		   gpsPose.x, gpsPose.y, heading_1);
+}
 
-	//motion::chassis.follow(bottom_txt, 10.0, 1000);
-	//motion::chassis.moveToPoint(field::red_goal_3[0]*robot::mm_to_inch, field::red_goal_3[1]*robot::mm_to_inch, 5000);
-	//pros::
+    // Read the robot's current position and heading
+    lemlib::Pose currentPose = motion::chassis.getPose();
 
-    //exit(0); // Exit the autonomous function to prevent 
-	// further execution
-	} // end of autonomous()
+    // Convert the heading from degrees to radians
+    const double angleRadians =
+        currentPose.theta * (M_PI / 180.0);
 
+    // Calculate a point 10 inches in front of the robot
+    const float targetX =
+        currentPose.x + 10.0f * std::cos(angleRadians);
 
+    const float targetY =
+        currentPose.y + 10.0f * std::sin(angleRadians);
 
+    // Move to that point, waiting for the move to finish
+    motion::chassis.moveToPoint(
+        targetX,
+        targetY,
+        3000, // timeout: 3 seconds
+        {},
+        false  // false means this call waits until movement finishes
+    );
 
-
-
-
-
-
-
-//Auton TEST
-
-	//create and start the log_to_controller task
-	//pros::Task log_to_controller_task_handle(logger::log_to_controller);
-	//log_to_controller_task_handle.resume();
-#if 0
-	//create and start the lift_weight task
-	pros::Task lift_weight_task_handle(Wall_e::lift_weight);
-	//lift_weight_task_handle.resume();
-
-    // // set position to x:0, y:0, heading:0
-    motion::chassis.setPose(robot::gps.get_position().x, robot::gps.get_position().y, robot::gps.get_heading());
-    // // turn to face heading 90 with a very long timeout
-    // motion::chassis.turnToHeading(90, 1000);
-	// motion::chassis.moveToPoint(0, 48, 1000);
-
-	motion::chassis.follow(bottom_txt, 10.0, 1000);
-#endif
+  //S
+  //motion::chassis.moveToPoint(0, -48, 1000, {}, false);
 
 
-// I turned the next line off
-	//motion::sync_gps_to_lemlib();
 
-	//    // set position to x:0, y:0, heading:0
-    //motion::chassis.setPose(0, 0, 0);
-    // turn to face heading 90 with a very long timeout
-
-// I turned the next line off
+}
 
 
-    //motion::chassis.turnToHeading(90, 10000);
-	//motion::chassis.moveToPoint(0, 10, 10000);
 
-/* autonomous() is implemented above. */
-
-/**
- * Runs the operator control code. This function will be started in its own task
- * with the default priority and stack size whenever the robot is enabled via
- * the Field Management System or the VEX Competition Switch in the operator
- * control mode.
- *
- * If no competition control is connected, this function will run immediately
- * following initialize().
- *
- * If the robot is disabled or communications is lost, the
- * operator control task will be stopped. Re-enabling the robot will restart the
- * task, not resume it from where it left off.
- */
- 
- // HIHI is a company which makes a variety of products, including the HIHI 3D printer. The company was founded in 2015 and is based in Shenzhen, China.

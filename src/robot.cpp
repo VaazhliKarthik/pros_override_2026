@@ -15,7 +15,6 @@
 namespace robot {
 
 std::atomic<bool> stop_requested{false};
-
 const double inch_to_mm = 25.4;
 const double mm_to_inch = 1.0 / inch_to_mm;
 const double inch_to_m = 0.0254;
@@ -24,14 +23,19 @@ const double m_to_inch = 1.0 / inch_to_m;
 pros::Controller controller(pros::E_CONTROLLER_MASTER);
 
 //Sensors
-pros::Imu drivetrain_imu(9);
+pros::Imu drivetrain_imu(6);
 pros::Rotation rotation_sensor(-2); // example rotation sensor on port 2
+pros::Rotation horizontal_rotation_sensor(9); // example rotation sensor on port 2
+pros::Rotation arm_rotation_sensor(7); // example rotation sensor on port 2
+pros::Rotation claw_rotation_sensor(12); // example rotation sensor on port 2
+
+
 pros::GPS gps(3); // example GPS on port 3
 
 
 //GPS sensor
 double xInitial = 0.0;
-double yInitial = 0.0;
+double yInitial = -68.0;
 double headingInitial = 0.0;
 double xOffset = 0.0;//(-10.5/2.0); //*inch_to_mm;
 double yOffset = 0.0;//(10.5/2.0); //*inch_to_mm;
@@ -50,7 +54,6 @@ pros::MotorGroup right_motors({20,10 }, pros::MotorGearset::green); // right mot
 pros::Motor arm_left(-8, pros::MotorGears::red);
 pros::Motor arm_right(18, pros::MotorGears::red);
 pros::MotorGroup arm({-8, 18}, pros::MotorGears::red);
-
 // Wrist motors
 pros::Motor wrist(5, pros::MotorGears::red);
 
@@ -90,7 +93,7 @@ void calibrate_sensors() {
     //callibrate the chassis with the sensors
     motion::chassis.calibrate();
 
-    motion::sync_kalman_filter_to_lemlib();
 
 }
+
 } // namespace robot

@@ -19,8 +19,6 @@ namespace logger{
     void load_recent_date();
     void save_date_to_sd();
     void edit_date_screen();
-   // void sync_kalman_filter_to_lemlib();
-    
     void calibrate_sensors();
 
     // Logs the robot's position to the controller screen in a separate task.
