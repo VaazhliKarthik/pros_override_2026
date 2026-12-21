@@ -1,7 +1,7 @@
 {
   "py/object": "pros.conductor.project.Project",
   "py/state": {
-    "project_name": "AUTON DNI",
+    "project_name": "AUTON Vaazhli",
     "target": "v5",
     "templates": {
       "LemLib": {
@@ -638,7 +638,7 @@
       "after": "screen",
       "description": "",
       "icon": "robot",
-      "slot": 8
+      "slot": 1
     },
     "use_early_access": false
   }

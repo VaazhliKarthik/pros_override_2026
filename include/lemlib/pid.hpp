@@ -43,6 +43,12 @@ class PID {
          */
         float update(float error);
 
+        void setGains(float p, float i, float d) {
+            kP = p;
+            kI = i;
+            kD = d;
+        }
+
         /**
          * @brief reset integral, derivative, and prevTime
          *
@@ -62,9 +68,9 @@ class PID {
         void reset();
     protected:
         // gains
-        const float kP;
-        const float kI;
-        const float kD;
+        float kP;
+        float kI;
+        float kD;
 
         // optimizations
         const float windupRange;

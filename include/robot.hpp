@@ -1,8 +1,7 @@
 #pragma once
-#include "autonomous.hpp"
 #include "main.h"
 #include <atomic>
-#include "arm.hpp"
+
 
 namespace robot {
 
@@ -19,7 +18,7 @@ extern pros::Motor wrist;
 extern pros::Motor claw;
 extern pros::MotorGroup arm;
 extern pros::Motor claw_gripper;
-extern Arm Arm;  
+
 
 extern pros::GPS gps;
 
